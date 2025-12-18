@@ -36,9 +36,9 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const _PlaceholderPage(title: 'Portfolio (TODO)'),
-      const _PlaceholderPage(title: 'Analytics (TODO)'),
-      const _PlaceholderPage(title: 'Ledger (TODO, JPY only)'),
+      const _PlaceholderPage(key: ValueKey('portfolio'), title: 'Portfolio (TODO)'),
+      const _PlaceholderPage(key: ValueKey('analytics'), title: 'Analytics (TODO)'),
+      const _PlaceholderPage(key: ValueKey('ledger'), title: 'Ledger (TODO, JPY only)'),
       const FxSettingsPage(),
     ];
 
