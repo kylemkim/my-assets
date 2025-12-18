@@ -1,0 +1,15 @@
+# ---- Flutter / Dart (generated) ----
+**/.dart_tool/
+**/build/
+**/.cxx/
+**/.gradle/
+**/.kotlin/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+
+# ---- IDE / OS ----
+**/.idea/
+**/*.iml
+.DS_Store
+Thumbs.db
