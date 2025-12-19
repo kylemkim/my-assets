@@ -1,15 +1,9 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_assets_spike/main.dart';
 
 void main() {
   testWidgets('Bottom navigation tabs are visible', (WidgetTester tester) async {
+    // ✅ main.dart의 runApp()에 들어가는 루트 위젯 이름과 반드시 같아야 합니다.
     await tester.pumpWidget(const MyAssetsSpikeApp());
 
     expect(find.text('Portfolio'), findsOneWidget);
@@ -18,4 +12,3 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 }
-
