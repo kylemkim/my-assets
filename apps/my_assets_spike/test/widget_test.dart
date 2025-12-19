@@ -12,3 +12,4 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 }
+
