@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'features/settings/fx_settings_page.dart';
+import 'package:my_assets_spike/features/assets/asset_list_page.dart';
 
 void main() {
   runApp(const MyAssetsSpikeApp());
@@ -36,10 +37,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const _PlaceholderPage(key: ValueKey('portfolio'), title: 'Portfolio (TODO)'),
-      const _PlaceholderPage(key: ValueKey('analytics'), title: 'Analytics (TODO)'),
-      const _PlaceholderPage(key: ValueKey('ledger'), title: 'Ledger (TODO, JPY only)'),
-      const FxSettingsPage(),
+        const AssetListPage(),
+        const _PlaceholderPage(key: ValueKey('analytics'), title: 'Analytics (TODO)'),
+        const _PlaceholderPage(key: ValueKey('ledger'), title: 'Ledger (TODO, JPY only)'),
+        const FxSettingsPage(),
     ];
 
     return Scaffold(
