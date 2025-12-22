@@ -95,7 +95,7 @@ class Asset {
     required this.id,
     required this.name,
     required this.kind,
-    required this.subKindLabel,
+    this.subKindLabel, // ✅ 선택 입력
     required this.currency,
     required this.cost,
     required this.value,
