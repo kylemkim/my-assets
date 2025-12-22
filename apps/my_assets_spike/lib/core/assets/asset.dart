@@ -42,6 +42,7 @@ extension CurrencyX on Currency {
 }
 
 enum AssetKind {
+  cash,
   stock,
   etf,
   bond,
