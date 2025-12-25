@@ -196,7 +196,10 @@ class _AssetListPageState extends State<AssetListPage> {
               children: [
                 // DonutChart API는 프로젝트 버전에 따라 다를 수 있어서
                 // 가장 보수적으로 required param만 넘깁니다: slices
-                DonutChart(slices: slices),
+                // DonutChart(slices: slices),
+                DonutChart(
+                      slices: computed.chartSlices,
+                    ),
 
                 // Center label
                 Container(
