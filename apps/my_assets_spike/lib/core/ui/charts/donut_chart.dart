@@ -1,113 +1,131 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
-/// 도넛 차트 라벨 표시 모드
-enum DonutLabelMode {
-  none,
-  percentOnly,
-  nameAndPercent,
-}
-
-/// 도넛 조각 데이터
-///
-/// - [value]는 “크기(가중치)”입니다. (예: 금액, 또는 이미 계산된 fraction)
-/// - 기존 코드 호환을 위해 [fraction]도 지원합니다. (value == null이면 fraction 사용)
+@immutable
 class DonutSlice {
   final String label;
   final Color color;
-  final double value;
+
+  /// 내부 계산용 weight 값.
+  /// - asset_list_page에서 fraction(0~1)을 넣어도 되고
+  /// - value(JPY 환산 금액)를 넣어도 됨
+  final double? _value;
+  final double? _fraction;
 
   const DonutSlice({
     required this.label,
     required this.color,
     double? value,
     double? fraction,
-  }) : value = value ?? fraction ?? 0.0;
+  })  : _value = value,
+        _fraction = fraction;
+
+  double get value => _value ?? _fraction ?? 0.0;
+}
+
+@immutable
+class DonutLegendItem {
+  final String label;
+  final Color color;
+
+  /// 표시에 쓰는 값(예: JPY 금액, 또는 퍼센트 계산용 weight)
+  /// num으로 받아도 내부에서 double로 안전 변환
+  final num value;
+
+  /// 오른쪽 끝 표시(예: "151,000 JPY")
+  final String? trailing;
+
+  /// optional: fraction(0~1) 직접 주면 퍼센트 계산에 사용
+  final double? fraction;
+
+  const DonutLegendItem({
+    required this.label,
+    required this.color,
+    required this.value,
+    this.trailing,
+    this.fraction,
+  });
 }
 
 class DonutChart extends StatelessWidget {
   final List<DonutSlice> slices;
 
-  /// 도넛 두께
+  /// 링 두께
   final double thickness;
 
-  /// 조각 사이 간격(라디안). 0이면 간격 없음.
-  final double segmentGapRadians;
+  /// 슬라이스 간격(라디안)
+  final double gapRadians;
 
-  /// 조각 끝 모양
-  final StrokeCap strokeCap;
+  /// 배경 트랙 색
+  final Color? trackColor;
 
-  /// 도넛 내부 라벨 표시 모드
-  final DonutLabelMode labelMode;
+  /// 가운데 텍스트(옵션)
+  final Widget? center;
 
-  /// 라벨을 도넛 안에 표시할 최소 비중(0~1)
-  /// 예: 0.06 => 6% 이상만 도넛 내부에 라벨 표시
-  final double labelMinFraction;
+  /// 도넛 내부 라벨 표시 여부
+  final bool showInsideLabels;
 
-  /// 라벨 텍스트 스타일
-  final TextStyle? labelStyle;
+  /// 내부 라벨을 표시할 최소 비중 (예: 0.08 = 8% 이상만 표시)
+  final double insideLabelMinFraction;
 
-  /// 라벨 배경색(가독성용). null이면 배경 없음.
-  final Color? labelBackground;
-
-  /// 라벨 배경 패딩
-  final EdgeInsets labelPadding;
-
-  /// 라벨 배경 라운드
-  final double labelRadius;
+  /// 내부 라벨 글자 스타일
+  final TextStyle? insideLabelTextStyle;
 
   const DonutChart({
     super.key,
     required this.slices,
-    this.thickness = 22,
-    this.segmentGapRadians = 0.03,
-    this.strokeCap = StrokeCap.round,
-    this.labelMode = DonutLabelMode.nameAndPercent,
-    this.labelMinFraction = 0.06,
-    this.labelStyle,
-    this.labelBackground,
-    this.labelPadding = const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-    this.labelRadius = 10,
+    this.thickness = 40.0,
+    this.gapRadians = 0.018,
+    this.trackColor,
+    this.center,
+    this.showInsideLabels = true,
+    this.insideLabelMinFraction = 0.01, // 1% 이상만 도넛 내부에 텍스트
+    this.insideLabelTextStyle,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 0개면 그냥 트랙만 그리되, 중앙은 보여줌
+    final theme = Theme.of(context);
+    final resolvedTrack =
+        trackColor ?? theme.colorScheme.surfaceContainerHighest;
+
     return LayoutBuilder(
-      builder: (context, c) {
-        // SizedBox로 감싸면 maxHeight가 들어오고, 그렇지 않아도 maxWidth를 기준으로 안전하게 크기 결정
-        final w = c.maxWidth.isFinite ? c.maxWidth : 220.0;
-        final h = c.maxHeight.isFinite ? c.maxHeight : 220.0;
-        final size = math.min(w, h);
+      builder: (context, constraints) {
+        // Column/ListView/Stack 어디에 넣어도 안전하게 사이즈 확보
+        final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 220.0;
+        final maxH =
+            constraints.maxHeight.isFinite ? constraints.maxHeight : 220.0;
+        final diameter = math.max(1.0, math.min(maxW, maxH));
 
-        final effectiveLabelStyle = labelStyle ??
-            Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ) ??
-            const TextStyle(fontSize: 11, fontWeight: FontWeight.w700);
-
-        // withOpacity 대신 withValues (최신 경고 회피)
-        final bg = labelBackground ??
-            Theme.of(context).colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.85,
-                );
-
-        return SizedBox.square(
-          dimension: size,
-          child: CustomPaint(
-            painter: _DonutPainter(
-              slices: slices,
-              thickness: thickness,
-              gap: segmentGapRadians,
-              strokeCap: strokeCap,
-              labelMode: labelMode,
-              labelMinFraction: labelMinFraction,
-              labelStyle: effectiveLabelStyle,
-              labelBackground: bg,
-              labelPadding: labelPadding,
-              labelRadius: labelRadius,
-            ),
+        return SizedBox(
+          width: diameter,
+          height: diameter,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size.square(diameter),
+                painter: _DonutPainter(
+                  slices: slices,
+                  thickness: thickness,
+                  gapRadians: gapRadians,
+                  trackColor: resolvedTrack,
+                  showInsideLabels: showInsideLabels,
+                  insideLabelMinFraction: insideLabelMinFraction,
+                  textStyle: insideLabelTextStyle ??
+                      theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ) ??
+                      const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+              if (center != null) center!,
+            ],
           ),
         );
       },
@@ -116,55 +134,57 @@ class DonutChart extends StatelessWidget {
 }
 
 class DonutLegend extends StatelessWidget {
-  final List<DonutSlice> slices;
-  final int maxItems;
+  final List<DonutLegendItem> items;
+
+  /// 퍼센트 표시: 0.0% 대신 <0.1%
+  final bool showTinyAsLessThanPointOne;
 
   const DonutLegend({
     super.key,
-    required this.slices,
-    this.maxItems = 6,
+    required this.items,
+    this.showTinyAsLessThanPointOne = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final filtered = slices.where((s) => s.value > 0).toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    final total = filtered.fold<double>(0.0, (sum, e) => sum + e.value);
-    final show = filtered.take(maxItems).toList();
+    final double total = items.fold<double>(
+      0.0,
+      (acc, i) => acc + i.value.toDouble(),
+    );
 
     return Column(
-      children: show.map((s) {
-        final fraction = total <= 0 ? 0.0 : (s.value / total);
-        final pct = _formatPercent(fraction);
+      children: items.map((i) {
+        final double fraction = i.fraction ??
+            (total <= 0.0 ? 0.0 : (i.value.toDouble() / total));
+        final pct = _formatPercent(
+          fraction,
+          showTinyAsLessThanPointOne: showTinyAsLessThanPointOne,
+        );
+
         return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
               Container(
-                width: 10,
-                height: 10,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: s.color,
+                  color: i.color,
                   shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  s.label,
+                  i.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Text(
                 pct,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -177,146 +197,162 @@ class DonutLegend extends StatelessWidget {
 class _DonutPainter extends CustomPainter {
   final List<DonutSlice> slices;
   final double thickness;
-  final double gap;
-  final StrokeCap strokeCap;
+  final double gapRadians;
+  final Color trackColor;
 
-  final DonutLabelMode labelMode;
-  final double labelMinFraction;
-  final TextStyle labelStyle;
-  final Color labelBackground;
-  final EdgeInsets labelPadding;
-  final double labelRadius;
+  final bool showInsideLabels;
+  final double insideLabelMinFraction;
+  final TextStyle textStyle;
 
   _DonutPainter({
     required this.slices,
     required this.thickness,
-    required this.gap,
-    required this.strokeCap,
-    required this.labelMode,
-    required this.labelMinFraction,
-    required this.labelStyle,
-    required this.labelBackground,
-    required this.labelPadding,
-    required this.labelRadius,
+    required this.gapRadians,
+    required this.trackColor,
+    required this.showInsideLabels,
+    required this.insideLabelMinFraction,
+    required this.textStyle,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = (math.min(size.width, size.height) / 2) - (thickness / 2);
+    final radius = math.max(1.0, (math.min(size.width, size.height) / 2) - 2);
+    final ringRadius = math.max(1.0, radius - thickness / 2);
 
-    if (radius <= 0) return;
-
-    final filtered = slices.where((s) => s.value > 0).toList();
-    final total = filtered.fold<double>(0.0, (sum, e) => sum + e.value);
-    if (total <= 0) return;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final paint = Paint()
+    final trackPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = thickness
-      ..strokeCap = strokeCap;
+      ..strokeCap = StrokeCap.round
+      ..color = trackColor;
+
+    // 트랙(전체 원)
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: ringRadius),
+      -math.pi / 2,
+      math.pi * 2,
+      false,
+      trackPaint,
+    );
+
+    final positive = slices.where((s) => s.value > 0).toList();
+    if (positive.isEmpty) return;
+
+    final total = positive.fold<double>(0.0, (sum, s) => sum + s.value);
+    if (total <= 0.0) return;
 
     double start = -math.pi / 2;
 
-    for (final s in filtered) {
-      final fraction = s.value / total;
-      final fullSweep = (math.pi * 2) * fraction;
+    for (final slice in positive) {
+      final fraction = slice.value / total;
+      final sweep = math.max(0.0, (math.pi * 2 * fraction) - gapRadians);
+      if (sweep <= 0.0) {
+        start += (math.pi * 2 * fraction);
+        continue;
+      }
 
-      // gap 적용 (너무 작은 조각은 gap을 줄여서 0이 되지 않도록)
-      final localGap = math.min(gap, fullSweep * 0.35);
-      final sweep = math.max(0.0, fullSweep - localGap);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thickness
+        ..strokeCap = StrokeCap.round
+        ..color = slice.color;
 
-      paint.color = s.color;
-      canvas.drawArc(rect, start, sweep, false, paint);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: ringRadius),
+        start,
+        sweep,
+        false,
+        paint,
+      );
 
-      if (labelMode != DonutLabelMode.none &&
-          fraction >= labelMinFraction &&
-          sweep > 0.12) {
-        _drawLabel(
+      // 내부 라벨(라벨 + 퍼센트) - 너무 작은 조각은 생략
+      if (showInsideLabels && fraction >= insideLabelMinFraction) {
+        _drawInsideLabel(
           canvas: canvas,
           center: center,
-          radius: radius,
-          start: start,
+          ringRadius: ringRadius,
+          slice: slice,
+          startAngle: start,
           sweep: sweep,
-          label: s.label,
           fraction: fraction,
         );
       }
 
-      // 다음 세그먼트는 “gap 포함 전체 sweep”만큼 이동
-      start += fullSweep;
+      start += (math.pi * 2 * fraction);
     }
   }
 
-  void _drawLabel({
+  void _drawInsideLabel({
     required Canvas canvas,
     required Offset center,
-    required double radius,
-    required double start,
+    required double ringRadius,
+    required DonutSlice slice,
+    required double startAngle,
     required double sweep,
-    required String label,
     required double fraction,
   }) {
-    final mid = start + (sweep / 2);
+    // 텍스트는 조각 중앙 각도에 배치
+    final mid = startAngle + sweep / 2;
+    final labelRadius = ringRadius; // 링 중앙
+    final pos = center +
+        Offset(
+          math.cos(mid) * labelRadius,
+          math.sin(mid) * labelRadius,
+        );
 
-    // 라벨을 도넛 선의 중앙쯤(너무 바깥/안쪽 말고)에 배치
-    final labelRadiusPos = radius - (thickness * 0.15);
-    final pos = center + Offset(math.cos(mid) * labelRadiusPos, math.sin(mid) * labelRadiusPos);
+    final pct = _formatPercent(
+      fraction,
+      showTinyAsLessThanPointOne: true,
+    );
 
-    String text;
-    if (labelMode == DonutLabelMode.percentOnly) {
-      text = _formatPercent(fraction);
-    } else if (labelMode == DonutLabelMode.nameAndPercent) {
-      text = '$label\n${_formatPercent(fraction)}';
-    } else {
-      text = '';
-    }
-
-    if (text.isEmpty) return;
+    // 2줄: 라벨 / 퍼센트
+    final textSpan = TextSpan(
+      style: textStyle.copyWith(
+        color: Colors.black.withValues(alpha: 0.78),
+      ),
+      text: '${slice.label}\n$pct',
+    );
 
     final tp = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
+      text: textSpan,
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: thickness * 3.2);
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: thickness * 2.8);
 
-    final bgRect = Rect.fromCenter(
+    // 배경(가독성)
+    final pad = 6.0;
+    final rect = Rect.fromCenter(
       center: pos,
-      width: tp.width + labelPadding.horizontal,
-      height: tp.height + labelPadding.vertical,
+      width: tp.width + pad * 2,
+      height: tp.height + pad * 2,
     );
-    final rrect = RRect.fromRectAndRadius(bgRect, Radius.circular(labelRadius));
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(10));
+    final bgPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.80);
 
-    final bgPaint = Paint()..color = labelBackground;
     canvas.drawRRect(rrect, bgPaint);
-
-    tp.paint(
-      canvas,
-      Offset(
-        bgRect.left + (bgRect.width - tp.width) / 2,
-        bgRect.top + (bgRect.height - tp.height) / 2,
-      ),
-    );
+    tp.paint(canvas, Offset(rect.left + pad, rect.top + pad));
   }
 
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) {
     return oldDelegate.slices != slices ||
         oldDelegate.thickness != thickness ||
-        oldDelegate.gap != gap ||
-        oldDelegate.strokeCap != strokeCap ||
-        oldDelegate.labelMode != labelMode ||
-        oldDelegate.labelMinFraction != labelMinFraction ||
-        oldDelegate.labelStyle != labelStyle ||
-        oldDelegate.labelBackground != labelBackground ||
-        oldDelegate.labelPadding != labelPadding ||
-        oldDelegate.labelRadius != labelRadius;
+        oldDelegate.gapRadians != gapRadians ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.showInsideLabels != showInsideLabels ||
+        oldDelegate.insideLabelMinFraction != insideLabelMinFraction ||
+        oldDelegate.textStyle != textStyle;
   }
 }
 
-String _formatPercent(double fraction) {
-  final pct = fraction * 100;
-  if (pct > 0 && pct < 0.1) return '<0.1%';
+String _formatPercent(
+  double fraction, {
+  required bool showTinyAsLessThanPointOne,
+}) {
+  final pct = fraction * 100.0;
+  if (showTinyAsLessThanPointOne && pct > 0 && pct < 0.1) return '<0.1%';
   return '${pct.toStringAsFixed(1)}%';
 }
