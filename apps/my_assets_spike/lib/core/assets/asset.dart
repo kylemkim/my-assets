@@ -12,7 +12,7 @@ import 'dart:math';
 enum Currency {
   jpy,
   usd,
-  krw,
+  krw;
 }
 
 extension CurrencyX on Currency {
@@ -48,7 +48,7 @@ enum AssetKind {
   bond,
   gold,
   crypto,
-  other,
+  other;
 }
 
 extension AssetKindX on AssetKind {
